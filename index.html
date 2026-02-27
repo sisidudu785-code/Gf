@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🦆 Duck Hunt: 230-ФЗ Edition</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Press Start 2P', 'Courier New', monospace;
+            overflow: hidden;
+            cursor: none;
+            user-select: none;
+        }
+
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        #game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            background: linear-gradient(180deg, #5C94FC 0%, #87CEEB 40%, #98FB98 70%, #228B22 100%);
+        }
+
+        /* Ретро-прицел */
+        #crosshair {
+            position: fixed;
+            width: 40px;
+            height: 40px;
+            pointer-events: none;
+            z-index: 1000;
+            transform: translate(-50%, -50%);
+        }
+
+        #crosshair::before,
+        #crosshair::after {
+            content: '';
+            position: absolute;
+            background: #FF0000;
+        }
+
+        #crosshair::before {
+            width: 4px;
+            height: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        #crosshair::after {
+            width: 100%;
+            height: 4px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        #crosshair .center {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: #FF0000;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        #crosshair.shoot {
+            animation: shootAnim 0.1s ease-out;
+        }
+
+        @keyframes shootAnim {
+            0% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -50%) scale(1.3); }
+            100% { transform: translate(-50%, -50%) scale(1); }
+        }
+
+        /* UI Header */
+        #ui-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%);
+            color: #00FF00;
+            padding: 15px;
+            display: flex;
+            justify-content: space-around;
+            font-size: 14px;
+            z-index: 100;
+            border-bottom: 4px solid #00FF00;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+
+        /* Утка с анимацией крыльев */
+        .duck {
+            position: absolute;
+            width: 150px;
+            height: 150px;
+            cursor: none;
+            filter: drop-shadow(4px 4px 3px rgba(0,0,0,0.4));
+        }
+
+        .duck .wing {
+            animation: wingFlap 0.15s ease-in-out infinite alternate;
+            transform-origin: center;
+        }
+
+        .duck .wing-left {
+            animation-delay: 0s;
+        }
+
+        .duck .wing-right {
+            animation-delay: 0.075s;
+        }
+
+        @keyframes wingFlap {
+            0% { transform: scaleY(1) rotate(0deg); }
+            100% { transform: scaleY(0.3) rotate(-10deg); }
+        }
+
+        .duck.hit {
+            animation: hitFall 0.5s ease-in forwards;
+        }
+
+        @keyframes hitFall {
+            0% { transform: translateY(0) rotate(0deg); }
+            100% { transform: translateY(300px) rotate(720deg); opacity: 0; }
+        }
+
+        /* Собака (оригинальный стиль) */
+        #dog {
+            position: fixed;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 200px;
+            height: 180px;
+            display: none;
+            z-index: 90;
+        }
+
+        #dog.laughing .mouth {
+            animation: mouthLaugh 0.2s ease-in-out infinite;
+        }
+
+        @keyframes mouthLaugh {
+            0%, 100% { transform: scaleY(1); }
+            50% { transform: scaleY(1.3); }
+        }
+
+        /* Трава */
+        #grass {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 80px;
+            background: linear-gradient(180deg, #32CD32 0%, #228B22 50%, #006400 100%);
+            z-index: 50;
+        }
+
+        .grass-blade {
+            position: absolute;
+            bottom: 0;
+            width: 4px;
+            background: #228B22;
+            border-radius: 50% 50% 0 0;
+            animation: sway 2s ease-in-out infinite;
+        }
+
+        @keyframes sway {
+            0%, 100% { transform: rotate(-3deg); }
+            50% { transform: rotate(3deg); }
+        }
+
+        /* Деревья на фоне */
+        .tree {
+            position: fixed;
+            bottom: 80px;
+            width: 60px;
+            height: 100px;
+            z-index: 40;
+        }
+
+        /* Облака */
+        .cloud {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 50%;
+            animation: float 25s linear infinite;
+            z-index: 30;
+        }
+
+        @keyframes float {
+            from { transform: translateX(-150px); }
+            to { transform: translateX(100vw); }
+        }
+
+        /* Экраны */
+        #start-screen, #game-over-screen, #win-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            color: #00FF00;
+        }
+
+        #game-over-screen, #win-screen {
+            display: none;
+        }
+
+        h1 {
+            font-size: 28px;
+            margin-bottom: 20px;
+            text-shadow: 4px 4px 0 #FF0000, -2px -2px 0 #FFFF00;
+            animation: titlePulse 1s infinite;
+            text-align: center;
+        }
+
+        @keyframes titlePulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .btn {
+            background: linear-gradient(180deg, #FF0000 0%, #CC0000 100%);
+            color: #FFFFFF;
+            border: 4px solid #FFFFFF;
+            padding: 20px 40px;
+            font-size: 18px;
+            font-family: inherit;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s;
+            box-shadow: 0 4px 0 #880000;
+        }
+
+        .btn:hover {
+            background: linear-gradient(180deg, #FF6600 0%, #CC5500 100%);
+            transform: scale(1.05);
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+            box-shadow: 0 2px 0 #880000;
+        }
+
+        /* Модальное окно вопроса */
+        #question-modal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%);
+            border: 6px solid #00FF00;
+            padding: 30px;
+            z-index: 150;
+            display: none;
+            max-width: 600px;
+            width: 90%;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.5);
+        }
+
+        #question-modal h2 {
+            color: #FFFF00;
+            margin-bottom: 20px;
+            font-size: 16px;
+            text-align: center;
+        }
+
+        #question-text {
+            color: #FFFFFF;
+            margin-bottom: 20px;
+            font-size: 14px;
+            line-height: 2;
+            text-align: center;
+        }
+
+        .options {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .option-btn {
+            background: linear-gradient(180deg, #333 0%, #222 100%);
+            color: #00FF00;
+            border: 3px solid #00FF00;
+            padding: 15px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 12px;
+        }
+
+        .option-btn:hover {
+            background: linear-gradient(180deg, #00FF00 0%, #00CC00 100%);
+            color: #000;
+        }
+
+        .option-btn.correct {
+            background: linear-gradient(180deg, #00FF00 0%, #00CC00 100%);
+            color: #000;
+        }
+
+        .option-btn.wrong {
+            background: linear-gradient(180deg, #FF0000 0%, #CC0000 100%);
+            color: #FFF;
+        }
+
+        /* Контроль музыки */
+        #music-control {
+            position: fixed;
+            bottom: 100px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            color: #00FF00;
+            padding: 12px 20px;
+            border: 3px solid #00FF00;
+            cursor: pointer;
+            z-index: 100;
+            font-family: inherit;
+            font-size: 12px;
+            box-shadow: 0 4px 0 #006600;
+        }
+
+        #music-control:hover {
+            background: rgba(0, 100, 0, 0.8);
+        }
+
+        /* Всплывающие очки */
+        .score-popup {
+            position: absolute;
+            color: #FFFF00;
+            font-size: 28px;
+            font-weight: bold;
+            animation: scoreUp 1s ease-out forwards;
+            pointer-events: none;
+            z-index: 200;
+            text-shadow: 2px 2px 0 #FF0000;
+        }
+
+        @keyframes scoreUp {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-80px) scale(1.5); opacity: 0; }
+        }
+
+        /* Перья при попадании */
+        .feather {
+            position: absolute;
+            width: 20px;
+            height: 30px;
+            background: radial-gradient(ellipse at center, #FFFFFF 0%, #FFA500 50%, #FF6600 100%);
+            border-radius: 50% 50% 50% 50% / 70% 70% 30% 30%;
+            animation: featherFall 1.5s ease-out forwards;
+            pointer-events: none;
+            z-index: 80;
+        }
+
+        @keyframes featherFall {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(200px) rotate(720deg); opacity: 0; }
+        }
+
+        /* Вспышка выстрела */
+        #flash {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.8);
+            pointer-events: none;
+            z-index: 500;
+            display: none;
+        }
+
+        #flash.active {
+            animation: flashAnim 0.1s ease-out;
+        }
+
+        @keyframes flashAnim {
+            0% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+
+        /* Ноты музыки */
+        .music-note {
+            position: fixed;
+            color: #FFFF00;
+            font-size: 24px;
+            animation: musicFloat 2s ease-out forwards;
+            pointer-events: none;
+            z-index: 50;
+            text-shadow: 2px 2px 0 #000;
+        }
+
+        @keyframes musicFloat {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(-100px) rotate(360deg); opacity: 0; }
+        }
+
+        /* Инструкции */
+        .instructions {
+            margin: 20px;
+            color: #FFFFFF;
+            font-size: 12px;
+            line-height: 2;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 20px;
+            border: 3px solid #00FF00;
+        }
+
+        /* Сообщение о правильном ответе - ИСПРАВЛЕНО: выше вопроса */
+        #feedback-message {
+            position: fixed;
+            top: 20%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 32px;
+            z-index: 160;
+            display: none;
+            text-shadow: 3px 3px 0 #000;
+            animation: feedbackPop 0.5s ease-out;
+            padding: 20px 40px;
+            border-radius: 10px;
+        }
+
+        #feedback-message.correct {
+            color: #00FF00;
+            background: rgba(0, 100, 0, 0.9);
+            border: 4px solid #00FF00;
+        }
+
+        #feedback-message.wrong {
+            color: #FF0000;
+            background: rgba(100, 0, 0, 0.9);
+            border: 4px solid #FF0000;
+        }
+
+        @keyframes feedbackPop {
+            0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+            50% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="ui-header">
+            <span>🎮 SCORE: <span id="score">0</span></span>
+            <span>🎯 ROUND: <span id="round">1</span>/7</span>
+            <span>🦆 DUCKS: <span id="ducks-left">7</span></span>
+            <span>❌ MISSES: <span id="misses">0</span></span>
+        </div>
+
+        <!-- Ретро прицел -->
+        <div id="crosshair">
+            <div class="center"></div>
+        </div>
+
+        <!-- Вспышка -->
+        <div id="flash"></div>
+
+        <!-- Трава -->
+        <div id="grass"></div>
+
+        <!-- Деревья -->
+        <div id="trees-container"></div>
+
+        <!-- Облака -->
+        <div id="clouds-container"></div>
+
+        <!-- Собака -->
+        <svg id="dog" viewBox="0 0 200 180">
+            <ellipse cx="100" cy="120" rx="50" ry="40" fill="#C4A574"/>
+            <ellipse cx="100" cy="70" rx="45" ry="40" fill="#C4A574"/>
+            <ellipse cx="60" cy="60" rx="15" ry="25" fill="#8B6914" class="ear-left"/>
+            <ellipse cx="140" cy="60" rx="15" ry="25" fill="#8B6914" class="ear-right"/>
+            <circle cx="85" cy="65" r="8" fill="white"/>
+            <circle cx="115" cy="65" r="8" fill="white"/>
+            <circle cx="87" cy="65" r="4" fill="black"/>
+            <circle cx="117" cy="65" r="4" fill="black"/>
+            <ellipse cx="100" cy="80" rx="12" ry="8" fill="black"/>
+            <ellipse cx="100" cy="100" rx="15" ry="10" fill="#FF6666" class="mouth"/>
+            <ellipse cx="100" cy="105" rx="8" ry="12" fill="#FF3333" class="tongue"/>
+            <rect x="70" y="150" width="15" height="30" fill="#C4A574"/>
+            <rect x="115" y="150" width="15" height="30" fill="#C4A574"/>
+            <path d="M 50 110 Q 30 100 25 80" stroke="#C4A574" stroke-width="12" fill="none" stroke-linecap="round"/>
+        </svg>
+
+        <!-- Модальное окно вопроса -->
+        <div id="question-modal">
+            <h2>❓ ВОПРОС #<span id="question-number">1</span></h2>
+            <div id="question-text"></div>
+            <div class="options" id="options-container"></div>
+        </div>
+
+        <!-- Сообщение обратной связи - ИСПРАВЛЕНО: выше вопроса -->
+        <div id="feedback-message"></div>
+
+        <!-- Контроль музыки -->
+        <button id="music-control" onclick="toggleMusic()">🎵 MUSIC: OFF</button>
+
+        <!-- Стартовый экран -->
+        <div id="start-screen">
+            <h1>🦆 DUCK HUNT<br><span style="color: #FFFF00; font-size: 20px;">230-ФЗ EDITION</span></h1>
+            <div class="instructions">
+                1. ПОЙМАЙ ПРИЦЕЛ НА УТКУ<br>
+                2. ВЫСТРЕЛИ (КЛИК)<br>
+                3. ОТВЕТЬ НА ВОПРОС<br>
+                <br>
+                ✅ ПРАВИЛЬНО = +100 ОЧКОВ<br>
+                ❌ ОШИБКА = СОБАКА + ПРОДОЛЖАЕМ<br>
+                <br>
+                🎯 ПРОЙДИ ВСЕ 7 РАУНДОВ!
+            </div>
+            <button class="btn" onclick="startGame()">🎮 START GAME</button>
+            <button class="btn" id="music-btn-start" onclick="toggleMusic()">🎵 MUSIC: OFF</button>
+        </div>
+
+        <!-- Экран результатов -->
+        <div id="game-over-screen">
+            <h1>🏁 ФИНИШ!</h1>
+            <p style="margin: 20px; color: #FFFFFF; font-size: 16px; line-height: 2;">
+                ✅ ПРАВИЛЬНЫХ: <span id="final-correct" style="color: #00FF00;">0</span><br>
+                ❌ ОШИБОК: <span id="final-misses" style="color: #FF0000;">0</span><br>
+                🎮 SCORE: <span id="final-score">0</span>
+            </p>
+            <button class="btn" onclick="restartGame()">🔄 ИГРАТЬ СНОВА</button>
+        </div>
+    </div>
+
+    <script>
+        // Game State
+        let score = 0;
+        let round = 1;
+        let ducksLeft = 7;
+        let correctAnswers = 0;
+        let misses = 0;
+        let gameActive = false;
+        let musicEnabled = false;
+        let musicInterval = null;
+        let audioContext = null;
+        let musicPaused = false;
+        let currentDuck = null;
+        let duckMoveInterval = null;
+        let duckTimeout = null;
+
+        // Questions Database (230-ФЗ)
+        const questions = [
+            {
+                q: "Что регулирует 230-ФЗ?",
+                a: ["Защиту прав потребителей", "Деятельность коллекторов", "Банковские операции", "Налогообложение"],
+                correct: 1
+            },
+            {
+                q: "Какой орган контролирует соблюдение 230-ФЗ?",
+                a: ["МВД", "Роспотребнадзор", "ФССП", "ЦБ РФ"],
+                correct: 2
+            },
+            {
+                q: "В какое время разрешены звонки должникам по 230-ФЗ?",
+                a: ["Круглосуточно", "8:00-22:00 в будни", "9:00-20:00 в будни", "10:00-18:00 ежедневно"],
+                correct: 2
+            },
+            {
+                q: "Максимальное количество звонков в неделю по 230-ФЗ?",
+                a: ["Не ограничено", "5 раз", "3 раза", "1 раз"],
+                correct: 2
+            },
+            {
+                q: "Можно ли передавать долг третьим лицам?",
+                a: ["Да, всегда", "Нет, никогда", "Да, с уведомлением", "Только с согласия должника"],
+                correct: 2
+            },
+            {
+                q: "Штраф за нарушение 230-ФЗ для юрлиц?",
+                a: ["До 100 000 руб", "До 500 000 руб", "До 1 000 000 руб", "До 2 000 000 руб"],
+                correct: 2
+            },
+            {
+                q: "Срок хранения записи разговора с должником?",
+                a: ["6 месяцев", "1 год", "2 года", "3 года"],
+                correct: 2
+            }
+        ];
+
+        // 8-bit мелодия
+        const melody = [523, 659, 784, 659, 523, 392, 329, 261];
+        let noteIndex = 0;
+
+        // Инициализация AudioContext
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+        }
+
+        // Проигрывание тона
+        function playTone(freq, duration, type = 'square', volume = 0.1) {
+            if (!audioContext || !musicEnabled || musicPaused) return;
+            
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            
+            osc.type = type;
+            osc.frequency.value = freq;
+            
+            gain.gain.setValueAtTime(volume, audioContext.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration);
+            
+            osc.connect(gain);
+            gain.connect(audioContext.destination);
+            
+            osc.start();
+            osc.stop(audioContext.currentTime + duration);
+        }
+
+        // Фоновая музыка
+        function startMusic() {
+            if (!musicEnabled || !audioContext || musicPaused) return;
+            
+            if (musicInterval) clearInterval(musicInterval);
+            
+            noteIndex = 0;
+            
+            musicInterval = setInterval(() => {
+                if (!musicEnabled || musicPaused) return;
+                playTone(melody[noteIndex], 0.15, 'square', 0.05);
+                noteIndex = (noteIndex + 1) % melody.length;
+            }, 200);
+        }
+
+        function stopMusic() {
+            if (musicInterval) {
+                clearInterval(musicInterval);
+                musicInterval = null;
+            }
+        }
+
+        function pauseMusic() {
+            musicPaused = true;
+            stopMusic();
+        }
+
+        function resumeMusic() {
+            musicPaused = false;
+            if (musicEnabled) startMusic();
+        }
+
+        // Переключение музыки
+        function toggleMusic() {
+            musicEnabled = !musicEnabled;
+            
+            const btns = document.querySelectorAll('#music-control, #music-btn-start');
+            btns.forEach(btn => {
+                if (btn) btn.textContent = musicEnabled ? '🎵 MUSIC: ON' : '🎵 MUSIC: OFF';
+            });
+            
+            if (musicEnabled) {
+                initAudio();
+                startMusic();
+                showMusicNotes();
+            } else {
+                stopMusic();
+            }
+        }
+
+        // Смех собаки (при неправильном ответе)
+        function playDogLaugh() {
+            if (!audioContext) return;
+            
+            pauseMusic();
+            
+            const laughPattern = [400, 350, 300, 280, 250, 230];
+            let laughIndex = 0;
+            
+            function playNextLaugh() {
+                if (laughIndex >= laughPattern.length) {
+                    setTimeout(resumeMusic, 500);
+                    return;
+                }
+                
+                const osc = audioContext.createOscillator();
+                const gain = audioContext.createGain();
+                
+                osc.type = 'sawtooth';
+                osc.frequency.value = laughPattern[laughIndex];
+                
+                gain.gain.setValueAtTime(0.15, audioContext.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.15);
+                
+                osc.connect(gain);
+                gain.connect(audioContext.destination);
+                
+                osc.start();
+                osc.stop(audioContext.currentTime + 0.15);
+                
+                laughIndex++;
+                setTimeout(playNextLaugh, 180);
+            }
+            
+            playNextLaugh();
+        }
+
+        // Звук выстрела
+        function playShootSound() {
+            if (!audioContext) return;
+            playTone(200, 0.05, 'sawtooth', 0.3);
+            setTimeout(() => playTone(150, 0.08, 'sawtooth', 0.25), 30);
+            setTimeout(() => playTone(100, 0.1, 'square', 0.2), 60);
+        }
+
+        // Звук правильного ответа
+        function playCorrectSound() {
+            if (!audioContext) return;
+            playTone(523, 0.1, 'square', 0.1);
+            setTimeout(() => playTone(659, 0.1, 'square', 0.1), 100);
+            setTimeout(() => playTone(784, 0.15, 'square', 0.1), 200);
+            setTimeout(() => playTone(1047, 0.2, 'square', 0.1), 300);
+        }
+
+        // Звук неправильного ответа
+        function playWrongSound() {
+            if (!audioContext) return;
+            playTone(200, 0.2, 'sawtooth', 0.15);
+            setTimeout(() => playTone(150, 0.3, 'sawtooth', 0.15), 200);
+        }
+
+        // Прицел следует за мышью
+        const crosshair = document.getElementById('crosshair');
+        document.addEventListener('mousemove', (e) => {
+            crosshair.style.left = e.clientX + 'px';
+            crosshair.style.top = e.clientY + 'px';
+        });
+
+        // Вспышка при выстреле
+        function showFlash() {
+            const flash = document.getElementById('flash');
+            flash.classList.add('active');
+            crosshair.classList.add('shoot');
+            setTimeout(() => {
+                flash.classList.remove('active');
+                crosshair.classList.remove('shoot');
+            }, 100);
+        }
+
+        // Создание травы
+        function createGrass() {
+            const grass = document.getElementById('grass');
+            for (let i = 0; i < 100; i++) {
+                const blade = document.createElement('div');
+                blade.className = 'grass-blade';
+                blade.style.left = (i * 10 + Math.random() * 5) + 'px';
+                blade.style.height = (20 + Math.random() * 30) + 'px';
+                blade.style.animationDelay = (Math.random() * 2) + 's';
+                grass.appendChild(blade);
+            }
+        }
+
+        // Создание деревьев
+        function createTrees() {
+            const container = document.getElementById('trees-container');
+            const treePositions = [5, 20, 35, 55, 75, 90];
+            
+            treePositions.forEach(pos => {
+                const tree = document.createElement('div');
+                tree.className = 'tree';
+                tree.style.left = pos + '%';
+                tree.innerHTML = `
+                    <svg viewBox="0 0 60 100" width="60" height="100">
+                        <rect x="25" y="60" width="10" height="40" fill="#8B4513"/>
+                        <polygon points="30,0 0,50 60,50" fill="#228B22"/>
+                        <polygon points="30,20 5,60 55,60" fill="#2E8B2E"/>
+                        <polygon points="30,40 10,80 50,80" fill="#32CD32"/>
+                    </svg>
+                `;
+                container.appendChild(tree);
+            });
+        }
+
+        // Создание облаков
+        function createClouds() {
+            const container = document.getElementById('clouds-container');
+            for (let i = 0; i < 5; i++) {
+                const cloud = document.createElement('div');
+                cloud.className = 'cloud';
+                cloud.style.width = (80 + Math.random() * 60) + 'px';
+                cloud.style.height = (40 + Math.random() * 30) + 'px';
+                cloud.style.top = (30 + Math.random() * 150) + 'px';
+                cloud.style.left = (Math.random() * 100) + '%';
+                cloud.style.animationDuration = (20 + Math.random() * 10) + 's';
+                cloud.style.animationDelay = (Math.random() * 5) + 's';
+                container.appendChild(cloud);
+            }
+        }
+
+        // Создание утки (SVG с анимацией крыльев)
+        function createDuckSVG() {
+            return `
+                <svg viewBox="0 0 120 120" width="120" height="120">
+                    <ellipse cx="60" cy="70" rx="35" ry="25" fill="#FF8C00"/>
+                    <circle cx="60" cy="40" r="22" fill="#FF8C00"/>
+                    <circle cx="68" cy="35" r="6" fill="white"/>
+                    <circle cx="70" cy="35" r="3" fill="black"/>
+                    <ellipse cx="85" cy="42" rx="12" ry="8" fill="#FF4500"/>
+                    <ellipse cx="45" cy="65" rx="20" ry="15" fill="#FFA500" class="wing wing-left"/>
+                    <ellipse cx="75" cy="65" rx="20" ry="15" fill="#FF8C00" class="wing wing-right"/>
+                    <path d="M 25 65 Q 15 60 20 75" stroke="#FF8C00" stroke-width="8" fill="none" stroke-linecap="round"/>
+                </svg>
+            `;
+        }
+
+        // Создание перьев
+        function createFeathers(x, y) {
+            for (let i = 0; i < 5; i++) {
+                const feather = document.createElement('div');
+                feather.className = 'feather';
+                feather.style.left = (x + (Math.random() - 0.5) * 50) + 'px';
+                feather.style.top = y + 'px';
+                feather.style.animationDelay = (i * 0.1) + 's';
+                document.getElementById('game-container').appendChild(feather);
+                setTimeout(() => feather.remove(), 1500);
+            }
+        }
+
+        // Визуальный эффект нот
+        function showMusicNotes() {
+            const notes = ['♪', '♫', '♬'];
+            for (let i = 0; i < 3; i++) {
+                setTimeout(() => {
+                    const note = document.createElement('div');
+                    note.className = 'music-note';
+                    note.textContent = notes[Math.floor(Math.random() * notes.length)];
+                    note.style.left = (Math.random() * 100) + 'vw';
+                    note.style.top = (Math.random() * 50 + 50) + 'vh';
+                    document.body.appendChild(note);
+                    setTimeout(() => note.remove(), 2000);
+                }, i * 300);
+            }
+        }
+
+        // Показ обратной связи - ИСПРАВЛЕНО: выше вопроса
+        function showFeedback(isCorrect) {
+            const feedback = document.getElementById('feedback-message');
+            feedback.textContent = isCorrect ? '✅ ПРАВИЛЬНО!' : '❌ ОШИБКА!';
+            feedback.className = isCorrect ? 'correct' : 'wrong';
+            feedback.style.display = 'block';
+            
+            setTimeout(() => {
+                feedback.style.display = 'none';
+            }, 1500);
+        }
+
+        function startGame() {
+            initAudio();
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('game-over-screen').style.display = 'none';
+            score = 0;
+            round = 1;
+            ducksLeft = 7;
+            correctAnswers = 0;
+            misses = 0;
+            gameActive = true;
+            updateUI();
+            spawnDuck();
+            
+            if (musicEnabled) startMusic();
+        }
+
+        function restartGame() {
+            startGame();
+        }
+
+        function updateUI() {
+            document.getElementById('score').textContent = score;
+            document.getElementById('round').textContent = round;
+            document.getElementById('ducks-left').textContent = ducksLeft;
+            document.getElementById('misses').textContent = misses;
+            document.getElementById('question-number').textContent = round;
+        }
+
+        // Только 1 утка за раз
+        function spawnDuck() {
+            // Удаляем предыдущую утку если есть
+            if (currentDuck) {
+                currentDuck.remove();
+                currentDuck = null;
+            }
+            if (duckMoveInterval) {
+                clearInterval(duckMoveInterval);
+                duckMoveInterval = null;
+            }
+            if (duckTimeout) {
+                clearTimeout(duckTimeout);
+                duckTimeout = null;
+            }
+
+            if (ducksLeft <= 0 || !gameActive) {
+                endGame();
+                return;
+            }
+
+            const duck = document.createElement('div');
+            duck.className = 'duck';
+            duck.innerHTML = createDuckSVG();
+            duck.style.left = Math.random() * (window.innerWidth - 200) + 'px';
+            duck.style.top = (100 + Math.random() * (window.innerHeight - 400)) + 'px';
+            
+            currentDuck = duck;
+            
+            duck.onclick = (e) => {
+                e.stopPropagation();
+                hitDuck(duck, e);
+            };
+
+            document.getElementById('game-container').appendChild(duck);
+
+            // Движение утки
+            duckMoveInterval = setInterval(() => {
+                if (!gameActive || !duck.parentElement || currentDuck !== duck) {
+                    clearInterval(duckMoveInterval);
+                    return;
+                }
+                duck.style.left = Math.random() * (window.innerWidth - 200) + 'px';
+                duck.style.top = (100 + Math.random() * (window.innerHeight - 400)) + 'px';
+            }, 1500);
+
+            // Утка улетает если не поймали
+            duckTimeout = setTimeout(() => {
+                if (duck.parentElement && gameActive && currentDuck === duck) {
+                    duck.classList.add('hit');
+                    clearInterval(duckMoveInterval);
+                    setTimeout(() => {
+                        if (duck.parentElement) duck.remove();
+                        // Пропуск утки без собаки
+                        ducksLeft--;
+                        round++;
+                        updateUI();
+                        if (gameActive && ducksLeft > 0) {
+                            setTimeout(spawnDuck, 1000);
+                        } else if (ducksLeft <= 0) {
+                            endGame();
+                        }
+                    }, 500);
+                }
+            }, 5000);
+        }
+
+        function hitDuck(duck, event) {
+            if (!gameActive || currentDuck !== duck) return;
+            
+            playShootSound();
+            showFlash();
+            duck.classList.add('hit');
+            createFeathers(event.clientX, event.clientY);
+            
+            // Очищаем интервалы
+            if (duckMoveInterval) {
+                clearInterval(duckMoveInterval);
+                duckMoveInterval = null;
+            }
+            if (duckTimeout) {
+                clearTimeout(duckTimeout);
+                duckTimeout = null;
+            }
+            
+            // Всплывающие очки
+            const popup = document.createElement('div');
+            popup.className = 'score-popup';
+            popup.textContent = '+100';
+            popup.style.left = event.clientX + 'px';
+            popup.style.top = event.clientY + 'px';
+            document.body.appendChild(popup);
+            setTimeout(() => popup.remove(), 1000);
+
+            setTimeout(() => {
+                if (duck.parentElement) duck.remove();
+                showQuestion();
+            }, 500);
+        }
+
+        function showQuestion() {
+            const modal = document.getElementById('question-modal');
+            const qData = questions[round - 1] || questions[questions.length - 1];
+            
+            document.getElementById('question-text').textContent = qData.q;
+            document.getElementById('question-number').textContent = round;
+            
+            const optionsContainer = document.getElementById('options-container');
+            optionsContainer.innerHTML = '';
+            
+            qData.a.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.textContent = opt;
+                btn.onclick = () => checkAnswer(idx, qData.correct, btn);
+                optionsContainer.appendChild(btn);
+            });
+            
+            modal.style.display = 'block';
+        }
+
+        function checkAnswer(selected, correct, btn) {
+            const buttons = document.querySelectorAll('.option-btn');
+            buttons.forEach((b, idx) => {
+                b.disabled = true;
+                if (idx === correct) b.classList.add('correct');
+                else if (idx === selected) b.classList.add('wrong');
+            });
+
+            if (selected === correct) {
+                // ПРАВИЛЬНЫЙ ОТВЕТ
+                playCorrectSound();
+                score += 100;
+                correctAnswers++;
+                
+                // Показываем обратную связь - ИСПРАВЛЕНО: выше вопроса
+                showFeedback(true);
+                
+                setTimeout(() => {
+                    document.getElementById('question-modal').style.display = 'none';
+                    round++;
+                    ducksLeft--;
+                    updateUI();
+                    
+                    // Продолжаем игру
+                    if (round <= 7 && ducksLeft > 0) {
+                        setTimeout(spawnDuck, 1500);
+                    } else {
+                        setTimeout(endGame, 1500);
+                    }
+                }, 1500);
+            } else {
+                // НЕПРАВИЛЬНЫЙ ОТВЕТ
+                playWrongSound();
+                misses++;
+                
+                // Показываем обратную связь - ИСПРАВЛЕНО: выше вопроса
+                showFeedback(false);
+                
+                setTimeout(() => {
+                    // ИСПРАВЛЕНО: Собака ржёт, но игра ПРОДОЛЖАЕТСЯ
+                    showDog();
+                    
+                    setTimeout(() => {
+                        document.getElementById('question-modal').style.display = 'none';
+                        round++;
+                        ducksLeft--;
+                        updateUI();
+                        
+                        // Продолжаем охоту!
+                        if (round <= 7 && ducksLeft > 0) {
+                            setTimeout(spawnDuck, 1500);
+                        } else {
+                            setTimeout(endGame, 1500);
+                        }
+                    }, 2500);
+                }, 1000);
+            }
+        }
+
+        // Собака только при неправильном ответе
+        function showDog() {
+            const dog = document.getElementById('dog');
+            dog.style.display = 'block';
+            dog.classList.add('laughing');
+            
+            playDogLaugh();
+            
+            setTimeout(() => {
+                dog.style.display = 'none';
+                dog.classList.remove('laughing');
+            }, 2500);
+        }
+
+        function endGame() {
+            gameActive = false;
+            stopMusic();
+            
+            // Очищаем утку
+            if (currentDuck) {
+                currentDuck.remove();
+                currentDuck = null;
+            }
+            if (duckMoveInterval) {
+                clearInterval(duckMoveInterval);
+                duckMoveInterval = null;
+            }
+            if (duckTimeout) {
+                clearTimeout(duckTimeout);
+                duckTimeout = null;
+            }
+            
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('final-correct').textContent = correctAnswers;
+            document.getElementById('final-misses').textContent = misses;
+            document.getElementById('game-over-screen').style.display = 'flex';
+        }
+
+        // Клик по фону = выстрел без последствий
+        document.getElementById('game-container').onclick = (e) => {
+            if (gameActive && e.target.id === 'game-container') {
+                playShootSound();
+                showFlash();
+            }
+        };
+
+        // Инициализация при загрузке
+        window.addEventListener('load', () => {
+            createGrass();
+            createTrees();
+            createClouds();
+            
+            document.addEventListener('click', function initAudioOnClick() {
+                initAudio();
+                document.removeEventListener('click', initAudioOnClick);
+            }, { once: true });
+        });
+    </script>
+</body>
+</html>
